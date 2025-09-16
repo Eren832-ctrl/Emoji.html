@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Emoji Yakala</title>
+<style>
+  body{margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#0f1724;color:#fff;font-family:sans-serif}
+  .wrap{width:100%;max-width:420px;height:720px;background:#111;border-radius:18px;overflow:hidden;position:relative}
+  header{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;background:#222}
+  .arena{flex:1;position:relative;height:calc(100% - 100px)}
+  .bar{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);width:110px;height:20px;background:#39f;border-radius:10px}
+  .track{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);width:90%;height:14px;background:rgba(255,255,255,0.1);border-radius:10px}
+  .emoji{position:absolute;font-size:32px;pointer-events:none}
+  footer{padding:12px;background:#222;text-align:center;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>Puan: <span id="score">0</span></div>
+    <div>En Yüksek: <span id="best">0</span></div>
+  </header>
+  <div class="arena" id="arena">
+    <div class="track"></div>
+    <div class="bar" id="bar"></div>
+  </div>
+  <footer>Yakala! 🥱 ⭐️ 💎 ⚡️</footer>
+</div>
+
+<script>
+(() => {
+  const EMOJIS = ["🥱","⭐️","💎","⚡️"];
+  const arena = document.getElementById("arena");
+  const bar = document.getElementById("bar");
+  const scoreEl = document.getElementById("score");
+  const bestEl = document.getElementById("best");
+
+  let score = 0;
+  let best = Number(localStorage.getItem("emoji_best")||0);
+  bestEl.textContent = best;
+
+  let arenaRect, barRect;
+  let emojis = new Map();
+  let lastTime = 0, spawnTimer=0, emojiId=0;
+  let running = true;
+
+  function resize(){
+    arenaRect = arena.getBoundingClientRect();
+    barRect = bar.getBoundingClientRect();
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  function spawnEmoji(){
+    const id = ++emojiId;
+    const el = document.createElement("div");
+    el.className="emoji";
+    el.textContent = EMOJIS[Math.floor(Math.random()*EMOJIS.length)];
+    const x = Math.random()*(arenaRect.width-40);
+    el.style.left = x+"px";
+    el.style.top = "-40px";
+    arena.appendChild(el);
+    const vy = 100+Math.random()*100+(score/5); // hız artışı
+    emojis.set(id,{el,x,y:-40,vy});
+  }
+
+  function loop(t){
+    if(!running) return;
+    const dt = (t-lastTime)/1000;
+    lastTime=t;
+    spawnTimer+=dt*1000;
+    if(spawnTimer>700){
+      spawnTimer=0;
+      spawnEmoji();
+    }
+    emojis.forEach((obj,id)=>{
+      obj.y+=obj.vy*dt;
+      obj.el.style.top=obj.y+"px";
+      const eRect=obj.el.getBoundingClientRect();
+      barRect=bar.getBoundingClientRect();
+      if(intersect(eRect,barRect)){
+        score+=10;
+        scoreEl.textContent=score;
+        if(score>best){best=score;localStorage.setItem("emoji_best",best);bestEl.textContent=best;}
+        obj.el.remove(); emojis.delete(id);
+      } else if(obj.y>arenaRect.height){
+        obj.el.remove(); emojis.delete(id);
+      }
+    });
+    requestAnimationFrame(loop);
+  }
+  function intersect(a,b){
+    return !(a.right<b.left||a.left>b.right||a.bottom<b.top||a.top>b.bottom);
+  }
+  requestAnimationFrame(t=>{lastTime=t;loop(t)});
+
+  // Kontroller
+  let pointerActive=false;
+  function move(e){
+    let clientX=e.clientX||(e.touches&&e.touches[0].clientX);
+    if(!clientX) return;
+    const rel=clientX-arenaRect.left;
+    const x=Math.max(20,Math.min(arenaRect.width-20,rel));
+    bar.style.left=x+"px";
+  }
+  arena.addEventListener("mousedown",e=>{pointerActive=true;move(e)});
+  window.addEventListener("mousemove",e=>{if(pointerActive)move(e)});
+  window.addEventListener("mouseup",()=>pointerActive=false);
+  arena.addEventListener("touchstart",e=>{pointerActive=true;move(e)});
+  window.addEventListener("touchmove",e=>{if(pointerActive)move(e)});
+  window.addEventListener("touchend",()=>pointerActive=false);
+})();
+</script>
+</body>
+</html>
